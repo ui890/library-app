@@ -5,7 +5,7 @@ from members import show_members
 from borrow_books import show_borrow_books
 from return_books import show_return_books
 from settings_page import show_settings
-
+from admin_page import show_admin
 
 def show_page(main_content, page_name):
     for widget in main_content.winfo_children():
@@ -23,7 +23,8 @@ def show_page(main_content, page_name):
         show_return_books(main_content)
     elif page_name == "Settings":
         show_settings(main_content)
-
+    elif page_name == "Admin"
+        show_admin(main_content)
 
 def create_navigation(sidebar, main_content):
     logo = ctk.CTkLabel(sidebar, text="📚 MY LIBRARY",
@@ -31,7 +32,7 @@ def create_navigation(sidebar, main_content):
     logo.pack(pady=30)
 
     buttons = ["Dashboard", "Books", "Members", "Borrow Books",
-               "Return Books", "Settings"]
+               "Return Books", "Settings", "Admin"]
 
     for name in buttons:
         button = ctk.CTkButton(
