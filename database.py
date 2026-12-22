@@ -24,8 +24,15 @@ def create_tables():
         full_name TEXT NOT NULL,
         email TEXT UNIQUE,
         phone TEXT UNIQUE,
-        address TEXT
+        address TEXT,
+        father_name TEXT
     )""")
+    # Add the column to existing databases without losing member records.
+    cursor.execute("PRAGMA table_info(members)")
+    member_columns = [row[1] for row in cursor.fetchall()]
+    if "father_name" not in member_columns:
+        cursor.execute("ALTER TABLE members ADD COLUMN father_name TEXT")
+
     cursor.execute("""CREATE TABLE IF NOT EXISTS borrow_records (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         book_id INTEGER NOT NULL,
@@ -76,23 +83,31 @@ def search_books(keyword):
 
 
 def delete_book(book_id):
-    """Allow delete if the book is not currently borrowed.
-    Returned borrow records for this book are removed too."""
+    """Delete a book only when it has no active loans.
+
+    Returned borrowing records for this book are removed as part of the
+    deletion because the database links those records to the book.
+    """
     conn = connect_db()
-    cursor = conn.cursor()
-
-    cursor.execute(
-        "SELECT COUNT(*) FROM borrow_records WHERE book_id = ? AND status = 'Borrowed'",
-        (book_id,)
-    )
-    if cursor.fetchone()[0] > 0:
+    try:
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute(
+            "SELECT COUNT(*) FROM borrow_records WHERE book_id = ? AND status = 'Borrowed'",
+            (book_id,)
+        )
+        if cursor.fetchone()[0] > 0:
+            raise ValueError("Cannot delete this book while it is currently borrowed.")
+        cursor.execute("DELETE FROM borrow_records WHERE book_id = ?", (book_id,))
+        cursor.execute("DELETE FROM books WHERE id = ?", (book_id,))
+        if cursor.rowcount == 0:
+            raise ValueError("Book not found.")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
         conn.close()
-        raise ValueError("Cannot delete: this book is currently borrowed.")
-
-    cursor.execute("DELETE FROM borrow_records WHERE book_id = ?", (book_id,))
-    cursor.execute("DELETE FROM books WHERE id = ?", (book_id,))
-    conn.commit()
-    conn.close()
 
 
 def update_book(book_id, title, author, isbn, quantity):
@@ -108,12 +123,15 @@ def update_book(book_id, title, author, isbn, quantity):
 
 # ---------- Members ----------
 
-def add_member(full_name, email, phone, address):
+def add_member(full_name, email, phone, address, father_name=""):
     conn = connect_db()
     cursor = conn.cursor()
+    # Convert empty strings to None so SQLite UNIQUE allows multiple blanks
+    email = email.strip() if email and email.strip() else None
+    phone = phone.strip() if phone and phone.strip() else None
     cursor.execute(
-        "INSERT INTO members (full_name, email, phone, address) VALUES (?, ?, ?, ?)",
-        (full_name, email, phone, address)
+        "INSERT INTO members (full_name, email, phone, address, father_name) VALUES (?, ?, ?, ?, ?)",
+        (full_name, email, phone, address, father_name)
     )
     conn.commit()
     conn.close()
@@ -128,43 +146,54 @@ def get_members():
     return members
 
 
-def update_member(member_id, full_name, email, phone, address):
+def update_member(member_id, full_name, email, phone, address, father_name=""):
     conn = connect_db()
     cursor = conn.cursor()
+    # Convert empty strings to None so SQLite UNIQUE allows multiple blanks
+    email = email.strip() if email and email.strip() else None
+    phone = phone.strip() if phone and phone.strip() else None
     cursor.execute(
-        "UPDATE members SET full_name = ?, email = ?, phone = ?, address = ? WHERE id = ?",
-        (full_name, email, phone, address, member_id)
+        "UPDATE members SET full_name = ?, email = ?, phone = ?, address = ?, father_name = ? WHERE id = ?",
+        (full_name, email, phone, address, father_name, member_id)
     )
     conn.commit()
     conn.close()
 
 
 def delete_member(member_id):
-    """Allow delete if the member has no currently borrowed books.
-    Returned borrow records for this member are removed too."""
+    """Delete a member only when they have no active borrowed books.
+
+    Returned borrowing records for this member are removed as part of the
+    deletion because the database links those records to the member.
+    """
     conn = connect_db()
-    cursor = conn.cursor()
-
-    cursor.execute(
-        "SELECT COUNT(*) FROM borrow_records WHERE member_id = ? AND status = 'Borrowed'",
-        (member_id,)
-    )
-    if cursor.fetchone()[0] > 0:
+    try:
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute(
+            "SELECT COUNT(*) FROM borrow_records WHERE member_id = ? AND status = 'Borrowed'",
+            (member_id,)
+        )
+        if cursor.fetchone()[0] > 0:
+            raise ValueError("Cannot delete this member while they have a book that has not been returned.")
+        cursor.execute("DELETE FROM borrow_records WHERE member_id = ?", (member_id,))
+        cursor.execute("DELETE FROM members WHERE id = ?", (member_id,))
+        if cursor.rowcount == 0:
+            raise ValueError("Member not found.")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
         conn.close()
-        raise ValueError("Cannot delete: this member still has borrowed books.")
-
-    cursor.execute("DELETE FROM borrow_records WHERE member_id = ?", (member_id,))
-    cursor.execute("DELETE FROM members WHERE id = ?", (member_id,))
-    conn.commit()
-    conn.close()
 
 
 def search_members(keyword):
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT * FROM members WHERE full_name LIKE ? OR email LIKE ? OR phone LIKE ?",
-        (f"%{keyword}%", f"%{keyword}%", f"%{keyword}%")
+        "SELECT * FROM members WHERE full_name LIKE ? OR email LIKE ? OR phone LIKE ? OR father_name LIKE ?",
+        (f"%{keyword}%", f"%{keyword}%", f"%{keyword}%", f"%{keyword}%")
     )
     members = cursor.fetchall()
     conn.close()
