@@ -12,7 +12,7 @@ def show_members(main_content):
     for widget in main_content.winfo_children():
         widget.destroy()
 
-    title_label = ctk.CTkLabel(main_content, text="Members Management",
+    title_label = ctk.CTkLabel(main_content, text="Members Management page",
                                font=("Arial", 24, "bold"))
     title_label.pack(pady=15)
 
