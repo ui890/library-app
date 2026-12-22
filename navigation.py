@@ -23,7 +23,7 @@ def show_page(main_content, page_name):
         show_return_books(main_content)
     elif page_name == "Settings":
         show_settings(main_content)
-    elif page_name == "Admin"
+    elif page_name == "Admin":
         show_admin(main_content)
 
 def create_navigation(sidebar, main_content):
