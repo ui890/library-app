@@ -5,6 +5,7 @@ from tkinter import ttk
 
 from database import (add_book, get_books, search_books, delete_book,
                       update_book)
+from admin_auth import require_admin
 
 
 def show_books(main_content):
@@ -102,6 +103,8 @@ def show_books(main_content):
     button_row.pack(fill="x", padx=20, pady=(0, 10))
 
     def edit_selected():
+        if not require_admin("edit this book"):
+            return
         selected = tree.selection()
         if not selected:
             messagebox.showwarning("No Selection",
@@ -120,6 +123,8 @@ def show_books(main_content):
         save_button.configure(text="Update Book")
 
     def delete_selected():
+        if not require_admin("edit this book"):
+            return
         selected = tree.selection()
         if not selected:
             messagebox.showwarning("No Selection",

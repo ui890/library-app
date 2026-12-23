@@ -3,6 +3,7 @@ from tkinter import messagebox
 from tkinter import ttk
 import sqlite3
 import re
+from admin_auth import require_admin
 
 from database import (add_member, get_members, update_member,
                       delete_member, search_members)
@@ -76,6 +77,8 @@ def show_members(main_content):
         register_button.configure(text="Register Member")
 
     def edit_selected():
+        if not require_admin("edit this member"):
+            return
         selected = tree.selection()
         if not selected:
             messagebox.showwarning("No Selection",
@@ -92,6 +95,8 @@ def show_members(main_content):
         register_button.configure(text="Update Member")
 
     def delete_selected():
+        if not require_admin("edit this member"):
+                    return
         selected = tree.selection()
         if not selected:
             messagebox.showwarning("No Selection",
@@ -205,6 +210,8 @@ def show_members(main_content):
                 messagebox.showinfo("Success",
                                     "Member registered successfully!")
             else:
+                if not require_admin("update this member"):
+                    return
                 update_member(selected_id["value"], full_name, email,
                               phone, address)
                 messagebox.showinfo("Success", "Member updated successfully!")
