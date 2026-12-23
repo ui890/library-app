@@ -12,9 +12,8 @@ def show_books(main_content):
         widget.destroy()
 
     selected_id = {"value": None}
-
     heading = ctk.CTkLabel(main_content, text="Books Management",
-                           font=("Arial", 28, "bold"))
+                           font=("Times New Roman", 28, "bold"))
     heading.pack(pady=(20, 20))
 
     # Book form

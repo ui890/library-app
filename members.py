@@ -13,7 +13,7 @@ def show_members(main_content):
         widget.destroy()
 
     title_label = ctk.CTkLabel(main_content, text="Members Management page",
-                               font=("Arial", 24, "bold"))
+                               font=("Times New Roman", 24, "bold"))
     title_label.pack(pady=15)
 
     form_frame = ctk.CTkFrame(main_content)

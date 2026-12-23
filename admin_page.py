@@ -9,7 +9,7 @@ def show_admin(main_content):
         widget.destroy()
 
     ctk.CTkLabel(main_content, text="Administrator Settings",
-                 font=("Arial", 28, "bold")).pack(pady=(25, 12))
+                 font=("Times New Roman", 28, "bold")).pack(pady=(25, 12))
     panel = ctk.CTkFrame(main_content)
     panel.pack(fill="x", padx=35, pady=15)
 
@@ -21,7 +21,7 @@ def show_admin(main_content):
         button_text = "Create Admin Password"
 
     ctk.CTkLabel(panel, text=status, wraplength=650,
-                 font=("Arial", 15)).pack(padx=20, pady=20)
+                 font=("Times New Roman", 15)).pack(padx=20, pady=20)
 
     def configure_password():
         if has_admin_password():
@@ -53,4 +53,4 @@ def show_admin(main_content):
     ctk.CTkLabel(main_content,
                  text="Keep this password private. Passwords are stored as a salted hash, not as plain text.",
                  wraplength=700, text_color="gray",
-                 font=("Arial", 12)).pack(pady=10)
+                 font=("Times New Roman", 12)).pack(pady=10)

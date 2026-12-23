@@ -15,7 +15,7 @@ def show_borrow_books(main_content):
 
     title_label = ctk.CTkLabel(main_content,
                                text="Borrow Books Management",
-                               font=("Arial", 24, "bold"))
+                               font=("Times New Roman", 24, "bold"))
     title_label.pack(pady=15)
 
     form_frame = ctk.CTkFrame(main_content)

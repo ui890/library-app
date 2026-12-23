@@ -36,7 +36,7 @@ def create_navigation(sidebar, main_content):
 
     for name in buttons:
         button = ctk.CTkButton(
-            sidebar, text=name, height=40, font=("Arial", 15),
+            sidebar, text=name, height=40, font=("Times New Roman", 15),
             command=lambda page=name: show_page(main_content, page)
         )
         button.pack(fill="x", padx=20, pady=8)

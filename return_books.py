@@ -12,7 +12,7 @@ def show_return_books(main_content, search_keyword=""):
 
     title_label = ctk.CTkLabel(main_content,
                                text="Return Books Management",
-                               font=("Arial", 26, "bold"))
+                               font=("Times New Roman", 26, "bold"))
     title_label.pack(pady=20)
 
     search_entry = ctk.CTkEntry(

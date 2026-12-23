@@ -15,14 +15,14 @@ def show_dashboard(main_content):
     welcome_label = ctk.CTkLabel(
         main_content,
         text="Welcome to Library Management System",
-        font=("Arial", 26, "bold")
+        font=("Times New Roman", 26, "bold")
     )
     welcome_label.pack(pady=(25, 5))
 
     subtitle = ctk.CTkLabel(
         main_content,
         text="Manage your library activities in one place.",
-        font=("Arial", 14)
+        font=("Times New Roman", 18)
     )
     subtitle.pack(pady=(0, 20))
 
@@ -42,7 +42,7 @@ def show_dashboard(main_content):
                             fg_color=card_colors[index], corner_radius=15)
         card.pack(side="left", expand=True, fill="both", padx=8, pady=15)
         card.pack_propagate(False)
-        label = ctk.CTkLabel(card, text=name, font=("Arial", 15))
+        label = ctk.CTkLabel(card, text=name, font=("Times New Roman", 18))
         label.pack(pady=(20, 5))
         number = ctk.CTkLabel(card, text=str(value),
                               font=("Arial", 28, "bold"))
