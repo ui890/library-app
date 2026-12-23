@@ -15,7 +15,6 @@ def show_settings(main_content):
                                     text="Appearance Settings",
                                     font=("Arial", 20, "bold"))
     appearance_label.pack(anchor="w", padx=20, pady=15)
-
     mode_label = ctk.CTkLabel(appearance_frame,
                               text="Choose Appearance Mode:",
                               font=("Arial", 14))
