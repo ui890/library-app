@@ -113,56 +113,7 @@ def show_members(main_content):
         selected_id["value"] = None
         register_button.configure(text="Register Member")
 
-    def edit_selected():
-        if not require_admin("edit this member"):
-            return
-        selected = tree.selection()
-        if not selected:
-            messagebox.showwarning("No Selection",
-                                   "Please select a member row first.")
-            return
-        values = tree.item(selected[0], "values")
-        selected_id["value"] = int(values[0])
-        for entry, value in zip(
-                (name_entry, email_entry, phone_entry, address_entry),
-                values[1:5]):
-            entry.delete(0, "end")
-            if value:
-                entry.insert(0, value)
-        register_button.configure(text="Update Member")
-
-    def delete_selected():
-        if not require_admin("edit this member"):
-                    return
-        selected = tree.selection()
-        if not selected:
-            messagebox.showwarning("No Selection",
-                                   "Please select a member row first.")
-            return
-        values = tree.item(selected[0], "values")
-        member_id = int(values[0])
-        if not messagebox.askyesno("Confirm Delete",
-                                   f"Delete '{values[1]}'?"):
-            return
-        try:
-            delete_member(member_id)
-            if selected_id["value"] == member_id:
-                clear_form()
-            messagebox.showinfo("Success", "Member deleted successfully!")
-            load_members()
-        except ValueError as error:
-            messagebox.showerror("Cannot Delete", str(error))
-        except sqlite3.Error as error:
-            messagebox.showerror("Database Error", str(error))
-
-    edit_button = ctk.CTkButton(button_row, text="Edit Selected",
-                                command=edit_selected, width=120)
-    edit_button.pack(side="left", padx=5)
-    delete_button = ctk.CTkButton(button_row, text="Delete Selected",
-                                  command=delete_selected, width=120,
-                                  fg_color="red")
-    delete_button.pack(side="left", padx=5)
-
+   
     def render_members(members):
         for row in tree.get_children():
             tree.delete(row)
@@ -191,58 +142,6 @@ def show_members(main_content):
         set_form(v[1:])
         register_button.configure(text="Update Member")
 
-    @safe_db
-    def delete_selected():
-        sel = tree.selection()
-        if not sel:
-            return show_warn("No Selection", "Please select a member row first.")
-        v = tree.item(sel[0], "values")
-        mid = int(v[0])
-        name = f"{v[1]} {v[2]}".strip()
-        if not messagebox.askyesno("Confirm Delete", f"Delete '{name}'?"):
-            return
-        try:
-            existing_members = get_members()
-            for member in existing_members:
-                member_id = member[0]
-                member_email = (member[2] or "").strip().lower()
-                member_phone = (member[3] or "").strip()
-
-                # Skip the member we are currently editing
-                if selected_id["value"] is not None and member_id == selected_id["value"]:
-                    continue
-
-                if member_email == email.lower():
-                    messagebox.showerror(
-                        "Duplicate Email",
-                        "This email is already registered to another member.")
-                    return
-                if member_phone == phone:
-                    messagebox.showerror(
-                        "Duplicate Phone",
-                        "This phone number is already registered to another member.")
-                    return
-        except sqlite3.Error as error:
-            messagebox.showerror("Database Error", str(error))
-            return
-
-        # 5. Save
-        try:
-            if selected_id["value"] is None:
-                add_member(full_name, email, phone, address, father_name)
-                messagebox.showinfo("Success",
-                                    "Member registered successfully!")
-            else:
-                if not require_admin("update this member"):
-                    return
-                update_member(selected_id["value"], full_name, email,
-                              phone, address, father_name)
-                messagebox.showinfo("Success", "Member updated successfully!")
-            clear_form()
-            load_members()
-        except sqlite3.Error as error:
-            messagebox.showerror("Database Error", str(error))
-       
 
     def validate(values):
         # 1. Always-required fields
