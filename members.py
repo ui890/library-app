@@ -1,78 +1,115 @@
 import customtkinter as ctk
-from tkinter import messagebox
-from tkinter import ttk
+from tkinter import messagebox, ttk
 import sqlite3
 import re
 from admin_auth import require_admin
+from functools import wraps
 
-from database import (add_member, get_members, update_member,
-                      delete_member, search_members)
+from database import (
+    add_member, get_members, update_member,
+    delete_member, search_members
+)
+
+
+# ---------- validation rules ----------
+def _is_name(v):
+    return bool(v) and all(re.fullmatch(r"[A-Z][a-zA-Z]*", w) for w in v.split())
+
+# Per-field format rules (only checked if the field has a value)
+FORMAT_RULES = {
+    "First Name":  (_is_name, "Invalid First Name",
+                    "First name must contain only letters, each word capitalized."),
+    "Father Name": (_is_name, "Invalid Father Name",
+                    "Father name must contain only letters, each word capitalized."),
+    "Email":       (lambda v: re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", v, re.I),
+                    "Invalid Email", "Email must end with @gmail.com."),
+    "Phone":       (lambda v: re.fullmatch(r"(09|07)\d{8}", v),
+                    "Invalid Phone", "Phone must be 10 digits starting with 09 or 07."),
+}
+
+REQUIRED = ("First Name", "Father Name")      # always mandatory
+CONTACT  = ("Email", "Phone")                 # at least one mandatory
+COLUMNS  = ("ID", "First Name", "Father Name", "Email", "Phone", "Address")
 
 
 def show_members(main_content):
-    for widget in main_content.winfo_children():
-        widget.destroy()
 
-    title_label = ctk.CTkLabel(main_content, text="Members Management page",
-                               font=("Arial", 24, "bold"))
-    title_label.pack(pady=15)
+    for w in main_content.winfo_children():
+        w.destroy()
 
-    form_frame = ctk.CTkFrame(main_content)
-    form_frame.pack(fill="x", padx=20, pady=10)
+    ctk.CTkLabel(main_content, text="Members Management page",
+                 font=("Arial", 24, "bold")).pack(pady=15)
 
-    ctk.CTkLabel(form_frame, text="Full Name").grid(row=0, column=0,
-                                                    padx=10, pady=10)
-    name_entry = ctk.CTkEntry(form_frame, placeholder_text="Enter full name",
-                               width=200)
-    name_entry.grid(row=0, column=1, padx=10, pady=10)
+    # ---------- form ----------
+    form = ctk.CTkFrame(main_content)
+    form.pack(fill="x", padx=20, pady=10)
 
-    ctk.CTkLabel(form_frame, text="Email").grid(row=0, column=2,
-                                                padx=10, pady=10)
-    email_entry = ctk.CTkEntry(form_frame, placeholder_text="example@gmail.com",
-                                width=200)
-    email_entry.grid(row=0, column=3, padx=10, pady=10)
+    layout = {
+        "First Name": (0, 0), "Father Name": (0, 2),
+        "Email": (1, 0), "Phone": (1, 2),
+        "Address": (2, 0),
+    }
+    entries = {}
+    for label, (row, col) in layout.items():
+        ctk.CTkLabel(form, text=label).grid(row=row, column=col, padx=10, pady=10)
+        e = ctk.CTkEntry(form, width=200,
+                         placeholder_text="example@gmail.com" if label == "Email"
+                         else ("09XXXXXXXX or 07XXXXXXXX" if label == "Phone"
+                               else f"Enter {label.lower()}"))
+        e.grid(row=row, column=col + 1, padx=10, pady=10)
+        entries[label] = e
 
-    ctk.CTkLabel(form_frame, text="Phone").grid(row=1, column=0,
-                                                padx=10, pady=10)
-    phone_entry = ctk.CTkEntry(form_frame, placeholder_text="09XXXXXXXX",
-                               width=200)
-    phone_entry.grid(row=1, column=1, padx=10, pady=10)
-
-    ctk.CTkLabel(form_frame, text="Address").grid(row=1, column=2,
-                                                  padx=10, pady=10)
-    address_entry = ctk.CTkEntry(form_frame, placeholder_text="Enter address",
-                                 width=200)
-    address_entry.grid(row=1, column=3, padx=10, pady=10)
-
+    # ---------- search ----------
     search_frame = ctk.CTkFrame(main_content)
     search_frame.pack(fill="x", padx=20, pady=10)
-    search_entry = ctk.CTkEntry(
-        search_frame,
-        placeholder_text="Search by name, email or phone",
-        width=300
-    )
+    search_entry = ctk.CTkEntry(search_frame, width=300,
+                                placeholder_text="Search by name, email or phone")
     search_entry.pack(side="left", padx=10, pady=10)
 
-    # Treeview table
+    # ---------- table ----------
     table_frame = ctk.CTkFrame(main_content)
     table_frame.pack(fill="both", expand=True, padx=20, pady=10)
-
-    columns = ("ID", "Full Name", "Email", "Phone", "Address")
-    tree = ttk.Treeview(table_frame, columns=columns, show="headings",
-                        height=12)
-    for col in columns:
-        tree.heading(col, text=col)
-        tree.column(col, width=140, anchor="w")
+    tree = ttk.Treeview(table_frame, columns=COLUMNS, show="headings", height=12)
+    for c in COLUMNS:
+        tree.heading(c, text=c)
+        tree.column(c, width=140, anchor="w")
     tree.pack(fill="both", expand=True, padx=5, pady=5)
 
+    # ---------- buttons ----------
     button_row = ctk.CTkFrame(main_content, fg_color="transparent")
     button_row.pack(fill="x", padx=20, pady=(0, 10))
 
     selected_id = {"value": None}
 
+    # ================= helpers =================
+    def show_error(t, m): messagebox.showerror(t, m)
+    def show_warn(t, m):  messagebox.showwarning(t, m)
+    def show_info(t, m):  messagebox.showinfo(t, m)
+
+    def safe_db(fn):
+        @wraps(fn)
+        def wrapper(*a, **k):
+            try:
+                return fn(*a, **k)
+            except sqlite3.IntegrityError:
+                show_error("Duplicate Data",
+                           "This email or phone number is already used by another member.")
+            except sqlite3.Error as e:
+                show_error("Database Error", str(e))
+        return wrapper
+
+    def get_form():
+        return {label: e.get().strip() for label, e in entries.items()}
+
+    def set_form(values):
+        for e, v in zip(entries.values(), values):
+            e.delete(0, "end")
+            if v:
+                e.insert(0, v)
+
     def clear_form():
-        for entry in (name_entry, email_entry, phone_entry, address_entry):
-            entry.delete(0, "end")
+        for e in entries.values():
+            e.delete(0, "end")
         selected_id["value"] = None
         register_button.configure(text="Register Member")
 
@@ -130,54 +167,40 @@ def show_members(main_content):
         for row in tree.get_children():
             tree.delete(row)
         if not members:
-            messagebox.showinfo("Search", "No members found.")
+            show_info("Search", "No members found.")
             return
-        for member in members:
-            values = ["" if v is None else v for v in member]
-            tree.insert("", "end", values=values)
+        for m in members:
+            v = ["" if x is None else x for x in m]
+            first, _, father = str(v[1]).strip().partition(" ")
+            tree.insert("", "end",
+                        values=[v[0], first, father if father else "", *v[2:5]])
 
     def load_members():
         render_members(get_members())
 
     def search_member():
-        render_members(search_members(search_entry.get().strip()))
+        kw = search_entry.get().strip()
+        render_members(search_members(kw) if kw else get_members())
 
-    def register_member():
-        full_name = name_entry.get().strip()
-        email = email_entry.get().strip()
-        phone = phone_entry.get().strip()
-        address = address_entry.get().strip()
+    def edit_selected():
+        sel = tree.selection()
+        if not sel:
+            return show_warn("No Selection", "Please select a member row first.")
+        v = tree.item(sel[0], "values")
+        selected_id["value"] = int(v[0])
+        set_form(v[1:])
+        register_button.configure(text="Update Member")
 
-        # 1. Required fields
-        if not full_name:
-            messagebox.showwarning("Missing Name",
-                                   "Please enter the member's full name.")
+    @safe_db
+    def delete_selected():
+        sel = tree.selection()
+        if not sel:
+            return show_warn("No Selection", "Please select a member row first.")
+        v = tree.item(sel[0], "values")
+        mid = int(v[0])
+        name = f"{v[1]} {v[2]}".strip()
+        if not messagebox.askyesno("Confirm Delete", f"Delete '{name}'?"):
             return
-        if not email:
-            messagebox.showwarning("Missing Email",
-                                   "Please enter the member's email.")
-            return
-        if not phone:
-            messagebox.showwarning("Missing Phone",
-                                   "Please enter the member's phone number.")
-            return
-
-        # 2. Email must be a Gmail address
-        if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", email,
-                            flags=re.IGNORECASE):
-            messagebox.showwarning(
-                "Invalid Email",
-                "Email must be a valid Gmail address ending with @gmail.com.")
-            return
-
-        # 3. Phone must be exactly 10 digits and start with 09
-        if not re.fullmatch(r"09\d{8}", phone):
-            messagebox.showwarning(
-                "Invalid Phone",
-                "Phone number must be exactly 10 digits and start with 09.")
-            return
-
-        # 4. Check duplicates before touching the database
         try:
             existing_members = get_members()
             for member in existing_members:
@@ -206,31 +229,79 @@ def show_members(main_content):
         # 5. Save
         try:
             if selected_id["value"] is None:
-                add_member(full_name, email, phone, address)
+                add_member(full_name, email, phone, address, father_name)
                 messagebox.showinfo("Success",
                                     "Member registered successfully!")
             else:
                 if not require_admin("update this member"):
                     return
                 update_member(selected_id["value"], full_name, email,
-                              phone, address)
+                              phone, address, father_name)
                 messagebox.showinfo("Success", "Member updated successfully!")
             clear_form()
             load_members()
-        except sqlite3.IntegrityError:
-            messagebox.showerror(
-                "Duplicate Data",
-                "This email or phone number is already used by another member.")
         except sqlite3.Error as error:
             messagebox.showerror("Database Error", str(error))
+       
 
-    register_button = ctk.CTkButton(form_frame, text="Register Member",
-                                    command=register_member)
-    register_button.grid(row=2, column=0, columnspan=4, pady=15)
+    def validate(values):
+        # 1. Always-required fields
+        for label in REQUIRED:
+            if not values[label]:
+                return show_warn(f"Missing {label}",
+                                 f"Please enter the member's {label.lower()}.") or False
+        # 2. At least one contact method
+        if not any(values[c] for c in CONTACT):
+            return show_warn("Missing Contact",
+                             "Please enter at least an email or a phone number.") or False
+        # 3. Format check for any field that has a value
+        for label, (check, title, msg) in FORMAT_RULES.items():
+            v = values[label]
+            if v and not check(v):
+                return show_warn(title, msg) or False
+        return True
 
-    ctk.CTkButton(search_frame, text="Search",
-                  command=search_member).pack(side="left", padx=5, pady=10)
-    ctk.CTkButton(search_frame, text="Show All",
-                  command=load_members).pack(side="left", padx=5, pady=10)
+    def is_duplicate(values):
+        email, phone = values["Email"].lower(), values["Phone"]
+        for m in get_members():
+            if selected_id["value"] is not None and m[0] == selected_id["value"]:
+                continue
+            if email and (m[2] or "").strip().lower() == email:
+                show_error("Duplicate Email", "This email is already registered.")
+                return True
+            if phone and (m[3] or "").strip() == phone:
+                show_error("Duplicate Phone", "This phone number is already registered.")
+                return True
+        return False
+
+    @safe_db
+    def register_member():
+        values = get_form()
+        if not validate(values) or is_duplicate(values):
+            return
+        full_name = f"{values['First Name']} {values['Father Name']}"
+        if selected_id["value"] is None:
+            add_member(full_name, values["Email"], values["Phone"], values["Address"])
+            show_info("Success", "Member registered successfully!")
+        else:
+            update_member(selected_id["value"], full_name,
+                          values["Email"], values["Phone"], values["Address"])
+            show_info("Success", "Member updated successfully!")
+        clear_form()
+        load_members()
+
+    # ================= buttons =================
+    register_button = ctk.CTkButton(form, text="Register Member", command=register_member)
+    register_button.grid(row=3, column=0, columnspan=4, pady=15)
+
+    for text, cmd, frame, color in [
+        ("Edit Selected",   edit_selected,   button_row, None),
+        ("Delete Selected", delete_selected, button_row, "red"),
+        ("Search",          search_member,   search_frame, None),
+        ("Show All",        load_members,    search_frame, None),
+    ]:
+        ctk.CTkButton(frame, text=text, command=cmd, width=120,
+                      fg_color=color if color else ctk.ThemeManager.theme["CTkButton"]["fg_color"]
+                      ).pack(side="left", padx=5, pady=10)
 
     load_members()

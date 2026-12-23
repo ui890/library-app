@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 from database import (borrow_book, get_borrow_records,
                       get_books, get_members, return_book)
+from admin_auth import require_admin
 
 
 def show_borrow_books(main_content):
@@ -191,6 +192,8 @@ def show_borrow_books(main_content):
     borrow_button.grid(row=2, column=0, columnspan=4, pady=20)
 
     def return_selected_book():
+        if not require_admin("return this book"):
+          return 
         selected = tree.selection()
         if not selected:
             messagebox.showwarning("No Selection",

@@ -29,3 +29,9 @@ def show_settings(main_content):
                                   command=change_appearance_mode)
     mode_menu.set("Dark")
     mode_menu.pack(anchor="w", padx=20, pady=10)
+    about_label = ctk.CTkLabel(
+        main_content,
+        text="About Library Management System",
+        font=("Arial", 18, "bold")
+    )
+    about_label.pack(pady=20)
