@@ -113,6 +113,7 @@ def show_members(main_content):
         selected_id["value"] = None
         register_button.configure(text="Register Member")
 
+
    
     def render_members(members):
         for row in tree.get_children():
@@ -142,6 +143,29 @@ def show_members(main_content):
         set_form(v[1:])
         register_button.configure(text="Update Member")
 
+    def delete_selected():
+        if not require_admin("edit this member"):
+            return
+        selected = tree.selection()
+        if not selected:
+            messagebox.showwarning("No selection, please select a memeber first.")
+            return
+        values = tree.item(selected[0], "values")
+        member_id = int(values[0])
+        if not messagebox.askyesno("Confirm delet", 
+                                   f"delete'{values[1]}'?"):
+            return
+        try:
+            delete_member(member_id)
+            if selected_id["value"] == member_id:
+                clear_form()
+            messagebox.showinfo("success",
+            "Member deleted successfully")
+            load_members()
+        except ValueError as error:
+             messagebox.showerror("Cannot Delete", str(error))
+        except sqlite3.Error as error:
+             messagebox.showerror("Database Error", str(error))
 
     def validate(values):
         # 1. Always-required fields
